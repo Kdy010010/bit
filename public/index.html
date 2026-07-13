@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bit Hopper Online</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Orbitron', monospace;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 50%, #16213e 100%);
+            color: #00ffff;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #gameContainer {
+            width: 100vw; height: 100vh;
+            position: relative;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        #gameCanvas {
+            border: 2px solid #00ffff;
+            box-shadow: 0 0 20px #00ffff44;
+            background: linear-gradient(180deg, #001122 0%, #000811 100%);
+            image-rendering: pixelated;
+            cursor: pointer;
+        }
+
+        #ui {
+            position: absolute; top: 15px; left: 15px;
+            z-index: 100; color: #00ffff;
+            text-shadow: 0 0 10px #00ffff;
+            font-size: 13px; line-height: 1.7;
+        }
+
+        #onlineCount {
+            position: absolute; top: 15px; right: 15px;
+            z-index: 100; font-size: 12px;
+            color: #00ff88; text-shadow: 0 0 8px #00ff88;
+        }
+
+        #leaderboardPanel {
+            position: absolute; top: 60px; right: 15px;
+            z-index: 100; font-size: 10px;
+            background: rgba(0,0,0,0.6);
+            border: 1px solid #00ffff44;
+            border-radius: 8px; padding: 10px 14px;
+            min-width: 160px;
+        }
+        #leaderboardPanel h3 {
+            font-size: 11px; margin-bottom: 6px;
+            color: #ffff00; text-shadow: 0 0 6px #ffff00;
+        }
+        .lb-row { display: flex; justify-content: space-between; padding: 2px 0; }
+        .lb-rank { color: #888; width: 18px; }
+        .lb-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .lb-score { color: #ffff00; margin-left: 8px; }
+
+        #chatBox {
+            position: absolute; bottom: 60px; left: 15px;
+            z-index: 150; width: 260px;
+        }
+        #chatMessages {
+            max-height: 120px; overflow-y: auto;
+            font-size: 10px; line-height: 1.5;
+            padding: 4px; margin-bottom: 4px;
+            scrollbar-width: thin;
+        }
+        .chat-msg { opacity: 0.85; }
+        #chatInput {
+            width: 100%; padding: 6px 10px;
+            background: rgba(0,0,0,0.7);
+            border: 1px solid #00ffff44;
+            border-radius: 4px;
+            color: #00ffff; font-family: 'Orbitron', monospace;
+            font-size: 11px; outline: none;
+        }
+        #chatInput::placeholder { color: #00ffff55; }
+
+        #nameModal {
+            position: absolute; top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,10,0.92);
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            z-index: 500;
+        }
+        #nameModal h1 {
+            font-size: 36px; margin-bottom: 8px;
+            color: #00ffff; text-shadow: 0 0 30px #00ffff;
+        }
+        #nameModal p { font-size: 12px; color: #888; margin-bottom: 24px; }
+        #nameInput {
+            padding: 12px 20px; width: 240px;
+            background: rgba(0,0,0,0.8);
+            border: 2px solid #00ffff;
+            border-radius: 8px; color: #00ffff;
+            font-family: 'Orbitron', monospace;
+            font-size: 16px; text-align: center;
+            outline: none; margin-bottom: 16px;
+        }
+        #nameInput::placeholder { color: #00ffff44; }
+
+        .btn {
+            background: linear-gradient(45deg, #00ffff, #0080ff);
+            border: none; color: #000;
+            padding: 14px 28px;
+            font-family: 'Orbitron', monospace;
+            font-weight: bold; font-size: 15px;
+            cursor: pointer; border-radius: 8px;
+            margin: 8px; text-transform: uppercase;
+            transition: all 0.2s;
+        }
+        .btn:hover { transform: scale(1.05); box-shadow: 0 0 20px #00ffff; }
+        .btn:active { transform: scale(0.95); }
+
+        #gameOverScreen {
+            position: absolute; top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: none; flex-direction: column;
+            justify-content: center; align-items: center;
+            z-index: 200; text-align: center;
+        }
+
+        #instructions {
+            position: absolute; bottom: 15px; left: 50%;
+            transform: translateX(-50%); text-align: center;
+            font-size: 11px; opacity: 0.5;
+        }
+
+        #mobileControls {
+            position: absolute; bottom: 20px; width: 100%;
+            display: none; justify-content: space-around;
+            align-items: center; z-index: 100;
+        }
+        .mobile-btn {
+            width: 75px; height: 75px;
+            background: rgba(0,255,255,0.25);
+            border: 2px solid #00ffff; border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 22px; color: #00ffff;
+            touch-action: manipulation;
+        }
+        .mobile-btn:active { background: rgba(0,255,255,0.5); transform: scale(0.95); }
+        #jumpBtn { width: 90px; height: 90px; font-size: 14px; font-weight: bold; }
+
+        .overclock-mode { animation: overclockPulse 0.5s infinite alternate; }
+        @keyframes overclockPulse {
+            0% { filter: hue-rotate(0deg) saturate(1); }
+            100% { filter: hue-rotate(60deg) saturate(1.5); }
+        }
+
+        @media (max-width: 768px) {
+            #ui { font-size: 11px; }
+            #mobileControls { display: flex; }
+            #instructions { display: none; }
+            #chatBox { bottom: 130px; width: 200px; }
+            #leaderboardPanel { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="400" height="600"></canvas>
+
+        <!-- Name entry -->
+        <div id="nameModal">
+            <h1>BIT HOPPER</h1>
+            <p>ONLINE</p>
+            <input id="nameInput" placeholder="이름 입력" maxlength="12" autocomplete="off">
+            <button class="btn" onclick="enterGame()">접속</button>
+        </div>
+
+        <!-- HUD -->
+        <div id="ui" style="display:none">
+            <div>스코어: <span id="score">0</span></div>
+            <div>콤보: <span id="combo">0</span></div>
+            <div>Bits: <span id="bits">0</span></div>
+            <div id="overclockTimer" style="display:none">오버클록: <span id="overclockTime">0</span>초</div>
+        </div>
+
+        <div id="onlineCount" style="display:none">접속: <span id="playerCount">1</span></div>
+
+        <div id="leaderboardPanel" style="display:none">
+            <h3>🏆 LEADERBOARD</h3>
+            <div id="lbRows"></div>
+        </div>
+
+        <!-- Chat -->
+        <div id="chatBox" style="display:none">
+            <div id="chatMessages"></div>
+            <input id="chatInput" placeholder="Enter로 채팅..." autocomplete="off">
+        </div>
+
+        <!-- Game Over -->
+        <div id="gameOverScreen">
+            <h1 style="color:#ff0040; text-shadow:0 0 20px #ff0040; margin-bottom:20px;">GAME OVER</h1>
+            <div style="margin-bottom:20px;">
+                <div>최종 스코어: <span id="finalScore">0</span></div>
+                <div>최고 스코어: <span id="bestScore">0</span></div>
+                <div>수집한 Bits: <span id="finalBits">0</span></div>
+            </div>
+            <button class="btn" onclick="restartGame()">다시하기</button>
+        </div>
+
+        <div id="instructions">
+            SPACE(점프) + A/D 또는 ←/→ (이동) | Enter(채팅) | 짧게=점프, 길게=차지점프
+        </div>
+
+        <div id="mobileControls">
+            <div class="mobile-btn" id="leftBtn">←</div>
+            <div class="mobile-btn" id="jumpBtn">점프</div>
+            <div class="mobile-btn" id="rightBtn">→</div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+    // ─── Socket ───
+    const socket = io();
+    let myId = null;
+    let myColor = '#00ffff';
+    let remotePlayers = {};
+    let lerpPlayers = {};
+    let globalSeed = 0;
+
+    // ─── Canvas ───
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // ─── Game state ───
+    let gameState = 'lobby';
+    let score = 0, bits = 0, combo = 0, bestScore = 0;
+    let gameTime = 0, overclockTime = 0, isOverclock = false;
+
+    const player = {
+        x: 200, y: 500, width: 16, height: 16,
+        velX: 0, velY: 0, onGround: false,
+        charging: false, chargeTime: 0
+    };
+
+    let tiles = [], bitItems = [], particles = [];
+    let cameraY = 0, spawnY = 600;
+    let isJumping = false;
+    let keys = { left: false, right: false, space: false };
+
+    const TILE_NORMAL = 0, TILE_SPRING = 1, TILE_CRUMBLE = 2, TILE_CONVEYOR = 3;
+
+    let seed = 0;
+    function random() {
+        seed = (seed * 9301 + 49297) % 233280;
+        return seed / 233280;
+    }
+
+    // ─── Socket events ───
+    socket.on('init', (data) => {
+        myId = data.id;
+        myColor = data.color;
+        globalSeed = data.seed;
+        remotePlayers = data.players || {};
+        updateLeaderboard(data.leaderboard || []);
+    });
+
+    socket.on('playerJoin', (data) => {
+        remotePlayers[data.id] = data;
+        updatePlayerCount();
+        addChatSystem(`${data.name} 접속`);
+    });
+
+    socket.on('playerLeave', (data) => {
+        const p = remotePlayers[data.id];
+        if (p) addChatSystem(`${p.name || '???'} 퇴장`);
+        delete remotePlayers[data.id];
+        delete lerpPlayers[data.id];
+        updatePlayerCount();
+    });
+
+    socket.on('playerName', (data) => {
+        if (remotePlayers[data.id]) remotePlayers[data.id].name = data.name;
+    });
+
+    socket.on('snapshot', (snap) => {
+        for (const id in snap) {
+            if (id === myId) continue;
+            const prev = lerpPlayers[id] || { x: snap[id].x, y: snap[id].y };
+            lerpPlayers[id] = {
+                ...snap[id],
+                prevX: prev.x, prevY: prev.y,
+                targetX: snap[id].x, targetY: snap[id].y,
+                t: 0
+            };
+            remotePlayers[id] = snap[id];
+        }
+        // Clean stale
+        for (const id in lerpPlayers) {
+            if (!snap[id]) delete lerpPlayers[id];
+        }
+        updatePlayerCount();
+    });
+
+    socket.on('leaderboard', (lb) => updateLeaderboard(lb));
+
+    socket.on('playerDied', (data) => {
+        const p = remotePlayers[data.id];
+        if (p) addChatSystem(`${p.name || '???'} 탈락!`);
+    });
+
+    socket.on('chat', (data) => {
+        addChatMsg(data.name, data.msg, data.color);
+    });
+
+    // ─── Lobby ───
+    function enterGame() {
+        const nameInput = document.getElementById('nameInput');
+        const name = nameInput.value.trim() || `P_${myId ? myId.slice(0,4) : '????'}`;
+        socket.emit('setName', name);
+        document.getElementById('nameModal').style.display = 'none';
+        document.getElementById('ui').style.display = 'block';
+        document.getElementById('onlineCount').style.display = 'block';
+        document.getElementById('leaderboardPanel').style.display = 'block';
+        document.getElementById('chatBox').style.display = 'block';
+        gameState = 'playing';
+        seed = globalSeed;
+        generateInitialTiles();
+    }
+
+    document.getElementById('nameInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') enterGame();
+    });
+
+    // ─── Chat ───
+    const chatInput = document.getElementById('chatInput');
+    chatInput.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter' && chatInput.value.trim()) {
+            socket.emit('chat', chatInput.value.trim());
+            chatInput.value = '';
+            chatInput.blur();
+        }
+        if (e.key === 'Escape') chatInput.blur();
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && document.activeElement !== chatInput && gameState !== 'lobby') {
+            chatInput.focus();
+            e.preventDefault();
+        }
+    });
+
+    function addChatMsg(name, msg, color) {
+        const el = document.getElementById('chatMessages');
+        const div = document.createElement('div');
+        div.className = 'chat-msg';
+        div.innerHTML = `<span style="color:${color}">${esc(name)}</span>: ${esc(msg)}`;
+        el.appendChild(div);
+        el.scrollTop = el.scrollHeight;
+        while (el.children.length > 30) el.removeChild(el.firstChild);
+    }
+
+    function addChatSystem(msg) {
+        const el = document.getElementById('chatMessages');
+        const div = document.createElement('div');
+        div.className = 'chat-msg';
+        div.innerHTML = `<span style="color:#888">⚡ ${esc(msg)}</span>`;
+        el.appendChild(div);
+        el.scrollTop = el.scrollHeight;
+    }
+
+    function esc(s) {
+        const d = document.createElement('div');
+        d.textContent = s;
+        return d.innerHTML;
+    }
+
+    function updatePlayerCount() {
+        const count = Object.keys(remotePlayers).length + 1;
+        document.getElementById('playerCount').textContent = count;
+    }
+
+    function updateLeaderboard(lb) {
+        const el = document.getElementById('lbRows');
+        el.innerHTML = lb.map((e, i) =>
+            `<div class="lb-row">
+                <span class="lb-rank">${i+1}.</span>
+                <span class="lb-name">${esc(e.name)}</span>
+                <span class="lb-score">${e.score}</span>
+            </div>`
+        ).join('');
+    }
+
+    // ─── Tile generation ───
+    function generateInitialTiles() {
+        tiles = [];
+        for (let i = 0; i < 15; i++) generateTile(600 - i * 60);
+    }
+
+    function generateTile(y) {
+        const tileCount = Math.floor(random() * 3) + 1;
+        const totalWidth = tileCount * 50;
+        const startX = 50 + random() * (300 - totalWidth);
+
+        for (let i = 0; i < tileCount; i++) {
+            const x = startX + i * 60;
+            let type = TILE_NORMAL;
+            if (gameTime > 10 && random() < 0.3) {
+                const r = random();
+                if (r < 0.4) type = TILE_SPRING;
+                else if (r < 0.7) type = TILE_CRUMBLE;
+                else type = TILE_CONVEYOR;
+            }
+
+            tiles.push({
+                x, y, width: 50, height: 10, type,
+                life: type === TILE_CRUMBLE ? 1.0 : -1,
+                conveyorDir: type === TILE_CONVEYOR ? (random() > 0.5 ? 1 : -1) : 0
+            });
+
+            if (random() < 0.4) {
+                bitItems.push({
+                    x: x + 25, y: y - 25, width: 10, height: 10,
+                    collected: false, bobOffset: random() * 6.28
+                });
+            }
+        }
+    }
+
+    // ─── Input ───
+    function setupInput() {
+        document.addEventListener('keydown', (e) => {
+            if (document.activeElement === chatInput) return;
+            if (e.code === 'Space' || e.key === ' ') {
+                e.preventDefault();
+                if (gameState === 'playing' && !keys.space) { keys.space = true; startJump(); }
+            }
+            if (e.code === 'KeyA' || e.code === 'ArrowLeft') { e.preventDefault(); keys.left = true; }
+            if (e.code === 'KeyD' || e.code === 'ArrowRight') { e.preventDefault(); keys.right = true; }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (document.activeElement === chatInput) return;
+            if (e.code === 'Space' || e.key === ' ') {
+                e.preventDefault();
+                if (gameState === 'playing' && keys.space) { keys.space = false; endJump(); }
+            }
+            if (e.code === 'KeyA' || e.code === 'ArrowLeft') { e.preventDefault(); keys.left = false; }
+            if (e.code === 'KeyD' || e.code === 'ArrowRight') { e.preventDefault(); keys.right = false; }
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (gameState === 'playing' && !isJumping && window.innerWidth > 768) startJump();
+        });
+        canvas.addEventListener('mouseup', (e) => {
+            if (gameState === 'playing' && isJumping && window.innerWidth > 768) endJump();
+        });
+
+        // Mobile
+        const leftBtn = document.getElementById('leftBtn');
+        const rightBtn = document.getElementById('rightBtn');
+        const jumpBtn = document.getElementById('jumpBtn');
+
+        const bindBtn = (el, key) => {
+            el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[key] = true; });
+            el.addEventListener('touchend', (e) => { e.preventDefault(); keys[key] = false; });
+        };
+        bindBtn(leftBtn, 'left');
+        bindBtn(rightBtn, 'right');
+
+        jumpBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (gameState === 'playing' && !keys.space) { keys.space = true; startJump(); }
+        });
+        jumpBtn.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            if (gameState === 'playing' && keys.space) { keys.space = false; endJump(); }
+        });
+    }
+
+    function startJump() {
+        isJumping = true;
+        player.charging = true;
+        player.chargeTime = 0;
+    }
+
+    function endJump() {
+        isJumping = false;
+        keys.left = false; keys.right = false; keys.space = false;
+        if (player.onGround) {
+            const chargeBonus = Math.min(player.chargeTime / 30, 1);
+            player.velY = -10 - chargeBonus * 8;
+            player.onGround = false;
+            for (let i = 0; i < 5; i++) {
+                particles.push({
+                    x: player.x + player.width / 2,
+                    y: player.y + player.height,
+                    velX: (random() - 0.5) * 6, velY: random() * -3,
+                    life: 30, color: myColor
+                });
+            }
+        }
+        player.charging = false;
+        player.chargeTime = 0;
+    }
+
+    // ─── Update ───
+    let sendTimer = 0;
+
+    function update() {
+        if (gameState !== 'playing') return;
+        gameTime++;
+
+        if (player.charging) player.chargeTime++;
+
+        if (isOverclock) {
+            overclockTime--;
+            if (overclockTime <= 0) {
+                isOverclock = false;
+                document.getElementById('overclockTimer').style.display = 'none';
+                canvas.className = '';
+            }
+        }
+
+        // Physics
+        player.velY += 0.6;
+        const moveSpeed = 3;
+        if (keys.left) player.velX -= moveSpeed;
+        if (keys.right) player.velX += moveSpeed;
+        player.x += player.velX;
+        player.y += player.velY;
+        player.velX *= player.onGround ? 0.7 : 0.95;
+        if (player.velX > 8) player.velX = 8;
+        if (player.velX < -8) player.velX = -8;
+
+        // Tile collision
+        player.onGround = false;
+        for (let tile of tiles) {
+            if (player.x < tile.x + tile.width &&
+                player.x + player.width > tile.x &&
+                player.y < tile.y + tile.height &&
+                player.y + player.height > tile.y) {
+
+                if (player.velY > 0 && player.y < tile.y) {
+                    player.y = tile.y - player.height;
+                    player.velY = 0;
+                    player.onGround = true;
+
+                    if (tile.type === TILE_SPRING) {
+                        player.velY = -15;
+                        player.onGround = false;
+                    } else if (tile.type === TILE_CONVEYOR) {
+                        player.velX += tile.conveyorDir * 1.5;
+                    }
+
+                    combo++;
+                    score += 10 * (isOverclock ? 2 : 1);
+                    if (combo >= 5 && combo % 5 === 0) {
+                        isOverclock = true;
+                        overclockTime = 300;
+                        document.getElementById('overclockTimer').style.display = 'block';
+                        canvas.className = 'overclock-mode';
+                    }
+                }
+            }
+        }
+
+        // Crumble
+        for (let tile of tiles) {
+            if (tile.type === TILE_CRUMBLE && tile.life > 0 &&
+                player.onGround &&
+                player.x < tile.x + tile.width &&
+                player.x + player.width > tile.x &&
+                Math.abs(player.y + player.height - tile.y) < 5) {
+                tile.life -= 0.02;
+            }
+        }
+        tiles = tiles.filter(t => t.type !== TILE_CRUMBLE || t.life > 0);
+
+        // Bits
+        for (let bit of bitItems) {
+            if (!bit.collected &&
+                player.x < bit.x + bit.width &&
+                player.x + player.width > bit.x &&
+                player.y < bit.y + bit.height &&
+                player.y + player.height > bit.y) {
+                bit.collected = true;
+                bits++;
+                score += 50 * (isOverclock ? 2 : 1);
+                for (let i = 0; i < 8; i++) {
+                    particles.push({
+                        x: bit.x + 5, y: bit.y + 5,
+                        velX: (random() - 0.5) * 8, velY: (random() - 0.5) * 8,
+                        life: 40, color: '#ffff00'
+                    });
+                }
+            }
+        }
+
+        // Camera
+        cameraY += ((player.y - 400) - cameraY) * 0.1;
+
+        // Spawn
+        while (spawnY > player.y - 800) {
+            spawnY -= 60 + random() * 40;
+            generateTile(spawnY);
+        }
+
+        // Cleanup
+        tiles = tiles.filter(t => t.y < cameraY + 700);
+        bitItems = bitItems.filter(b => b.y < cameraY + 700);
+
+        // Particles
+        for (let p of particles) { p.x += p.velX; p.y += p.velY; p.velY += 0.3; p.life--; }
+        particles = particles.filter(p => p.life > 0);
+
+        // Boundaries
+        if (player.x < 0) { player.x = 0; player.velX = 0; }
+        if (player.x + player.width > 400) { player.x = 400 - player.width; player.velX = 0; }
+
+        // Game over
+        if (player.y > cameraY + 650) gameOver();
+
+        // Lerp remote players
+        for (const id in lerpPlayers) {
+            const lp = lerpPlayers[id];
+            lp.t = Math.min(lp.t + 0.15, 1);
+            lp.x = lp.prevX + (lp.targetX - lp.prevX) * lp.t;
+            lp.y = lp.prevY + (lp.targetY - lp.prevY) * lp.t;
+        }
+
+        // Send state to server at ~10Hz
+        sendTimer++;
+        if (sendTimer >= 6) {
+            sendTimer = 0;
+            socket.emit('state', {
+                x: player.x, y: player.y,
+                velX: player.velX, velY: player.velY,
+                score, bits, combo,
+                isOverclock, charging: player.charging, alive: true
+            });
+        }
+
+        updateUI();
+    }
+
+    function updateUI() {
+        document.getElementById('score').textContent = score;
+        document.getElementById('combo').textContent = combo;
+        document.getElementById('bits').textContent = bits;
+        if (isOverclock) {
+            document.getElementById('overclockTime').textContent = Math.ceil(overclockTime / 60);
+        }
+    }
+
+    // ─── Render ───
+    function render() {
+        ctx.fillStyle = isOverclock ? '#220044' : '#001122';
+        ctx.fillRect(0, 0, 400, 600);
+
+        // Grid BG
+        ctx.strokeStyle = isOverclock ? '#ff00aa33' : '#00ffff22';
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 400; i += 40) {
+            ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 600); ctx.stroke();
+        }
+        for (let i = 0; i < 600; i += 40) {
+            const y = i - (cameraY % 40);
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(400, y); ctx.stroke();
+        }
+
+        ctx.save();
+        ctx.translate(0, -cameraY);
+
+        // Tiles
+        for (let tile of tiles) {
+            let color = '#0080ff';
+            if (tile.type === TILE_SPRING) color = '#00ff00';
+            else if (tile.type === TILE_CRUMBLE) {
+                color = '#ffaa00';
+                if (tile.life < 0.5) ctx.globalAlpha = tile.life * 2;
+            } else if (tile.type === TILE_CONVEYOR) color = '#ff00ff';
+
+            ctx.fillStyle = color;
+            ctx.shadowBlur = 8; ctx.shadowColor = color;
+            ctx.fillRect(tile.x, tile.y, tile.width, tile.height);
+            ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+
+            if (tile.type === TILE_CONVEYOR) {
+                ctx.fillStyle = '#fff';
+                const cy = tile.y + tile.height / 2;
+                for (let x = tile.x + 10; x < tile.x + tile.width - 10; x += 15) {
+                    const d = tile.conveyorDir;
+                    ctx.beginPath();
+                    ctx.moveTo(x, cy); ctx.lineTo(x + d * 4, cy - 2); ctx.lineTo(x + d * 4, cy + 2);
+                    ctx.closePath(); ctx.fill();
+                }
+            }
+        }
+
+        // Bits
+        for (let bit of bitItems) {
+            if (bit.collected) continue;
+            const bobY = bit.y + Math.sin((gameTime + bit.bobOffset) * 0.1) * 3;
+            ctx.fillStyle = '#ffff00';
+            ctx.shadowBlur = 12; ctx.shadowColor = '#ffff00';
+            ctx.save();
+            ctx.translate(bit.x + 5, bobY + 5);
+            ctx.rotate(gameTime * 0.05);
+            ctx.fillRect(-5, -5, 10, 10);
+            ctx.restore();
+            ctx.shadowBlur = 0;
+        }
+
+        // Particles
+        for (let p of particles) {
+            ctx.globalAlpha = p.life / 40;
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x - 1, p.y - 1, 3, 3);
+        }
+        ctx.globalAlpha = 1;
+
+        // Remote players (ghosts)
+        for (const id in lerpPlayers) {
+            const rp = lerpPlayers[id];
+            if (!rp.alive) continue;
+            ctx.globalAlpha = 0.5;
+            ctx.fillStyle = rp.color || '#888';
+            ctx.shadowBlur = 6; ctx.shadowColor = rp.color || '#888';
+            ctx.fillRect(rp.x, rp.y, 16, 16);
+            ctx.shadowBlur = 0;
+
+            // Name tag
+            ctx.globalAlpha = 0.7;
+            ctx.font = '8px Orbitron';
+            ctx.fillStyle = rp.color || '#fff';
+            ctx.textAlign = 'center';
+            ctx.fillText(rp.name || '?', rp.x + 8, rp.y - 6);
+            ctx.textAlign = 'left';
+            ctx.globalAlpha = 1;
+        }
+
+        // Local player
+        ctx.fillStyle = isOverclock ? '#ff00aa' : myColor;
+        ctx.shadowBlur = player.charging ? 15 : 8;
+        ctx.shadowColor = isOverclock ? '#ff00aa' : myColor;
+        if (player.charging) {
+            const scale = 1 + (player.chargeTime / 60);
+            ctx.save();
+            ctx.translate(player.x + player.width / 2, player.y + player.height / 2);
+            ctx.scale(scale, scale);
+            ctx.fillRect(-player.width / 2, -player.height / 2, player.width, player.height);
+            ctx.restore();
+        } else {
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+        }
+        ctx.shadowBlur = 0;
+
+        ctx.restore();
+    }
+
+    // ─── Game over / restart ───
+    function gameOver() {
+        gameState = 'gameOver';
+        if (score > bestScore) bestScore = score;
+        socket.emit('gameOver', { score, bits });
+        document.getElementById('finalScore').textContent = score;
+        document.getElementById('bestScore').textContent = bestScore;
+        document.getElementById('finalBits').textContent = bits;
+        document.getElementById('gameOverScreen').style.display = 'flex';
+    }
+
+    function restartGame() {
+        gameState = 'playing';
+        score = 0; bits = 0; combo = 0; gameTime = 0;
+        overclockTime = 0; isOverclock = false;
+        cameraY = 0; spawnY = 600;
+        player.x = 200; player.y = 500;
+        player.velX = 0; player.velY = 0;
+        player.onGround = false; player.charging = false; player.chargeTime = 0;
+        isJumping = false;
+        tiles = []; bitItems = []; particles = [];
+        seed = globalSeed;
+        generateInitialTiles();
+        socket.emit('restart');
+        document.getElementById('gameOverScreen').style.display = 'none';
+        document.getElementById('overclockTimer').style.display = 'none';
+        canvas.className = '';
+        updateUI();
+    }
+
+    // ─── Main loop ───
+    function gameLoop() {
+        update();
+        render();
+        requestAnimationFrame(gameLoop);
+    }
+
+    window.addEventListener('load', () => {
+        setupInput();
+        gameLoop();
+    });
+    </script>
+</body>
+</html>
